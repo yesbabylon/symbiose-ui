@@ -465,7 +465,7 @@ export class AppSideMenuComponent implements OnInit {
     public async onDisconnect() {
         try {
             await this.auth.signOut();
-            window.location.href = '/auth';
+            window.location.replace('/auth');
         }
         catch (err) {
             console.warn('unable to request signout');

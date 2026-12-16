@@ -56,7 +56,7 @@ export class AuthService {
     }
 
     private set user(user: UserClass) {
-        this._user = {...this._user, ...user};
+        this._user = Object.assign(new UserClass(), user ?? {});
         // notify subscribers
         this.observable.next(this._user);
     }
@@ -115,12 +115,21 @@ export class AuthService {
     }
 
     public async signOut() {
+        const environment: any = await this.env.getEnv();
+        // send a request to revoke access_token and remove the HTTP cookie
+        const response = await this.http.get<void>(
+            environment.backend_url + '?do=user_signout',
+            {
+                observe: 'response'
+            }
+        ).toPromise();
+        // explicit failure in case of unexpected server response
+        if(!response || response.status !== 205) {
+            throw new Error('invalid_signout_response');
+        }
         // Keep the equal-ui runtime and Angular subscribers in sync.
         await this.equal.clearUser();
         this.user = new UserClass();
-        const environment:any = await this.env.getEnv();
-        // send a request to revoke access_token and remove the HTTP cookie
-        return this.http.get<any>(environment.backend_url + '?do=user_signout').toPromise();
     }
 
     /**
