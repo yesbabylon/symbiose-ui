@@ -24,7 +24,7 @@
                 mat-stroked-button
                 [disabled]="routesDisabled"
                 [title]="routesDisabled ? 'unavailable under edit mode' : (item.description ?? '')"
-                (click)="onObjectRoute(item)"
+                (click)="onObjectRoute(item, $event)"
             >
                 <mat-icon >{{item.icon}}</mat-icon> &nbsp; {{item.label}}
             </button>

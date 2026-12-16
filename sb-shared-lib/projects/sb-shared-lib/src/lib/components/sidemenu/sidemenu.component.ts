@@ -1,4 +1,5 @@
 import { Component, OnInit, Output, EventEmitter, NgZone, ChangeDetectorRef, TemplateRef, ViewChild } from '@angular/core';
+import { Location } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { debounceTime } from 'rxjs/operators';
@@ -64,6 +65,7 @@ export class AppSideMenuComponent implements OnInit {
     constructor(
         private cd:ChangeDetectorRef,
         private context: ContextService,
+        private location: Location,
         private router: Router,
         private api: ApiService,
         private auth: AuthService,
@@ -548,7 +550,7 @@ export class AppSideMenuComponent implements OnInit {
         }
     }
 
-    public onObjectRoute(item: any) {
+    public onObjectRoute(item: any, event: any) {
         console.debug('AppSideMenuComponent::onObjectRoute', item, this.view_id, this.object_class, this.object_id, this.object);
 
         if(this.routesDisabled) {
@@ -574,7 +576,10 @@ export class AppSideMenuComponent implements OnInit {
             // handle absolute routes
             if(item.hasOwnProperty('absolute') && item.absolute) {
                 let url_target = '_self';
-                if(item.hasOwnProperty('target')) {
+                if(event.ctrlKey || event.metaKey) {
+                    url_target = '_blank';
+                }
+                else if(item.hasOwnProperty('target')) {
                     url_target = item.target;
                 }
                 window.open(route, url_target);
@@ -589,7 +594,7 @@ export class AppSideMenuComponent implements OnInit {
             if(descriptor.hasOwnProperty('route') && descriptor.route) {
                 url += '/#' + descriptor.route
             }
-            window.open(url, '_self');
+            window.open(url, (event.ctrlKey || event.metaKey) ? '_blank' : '_self');
             // bye-bye
             return;
         }
@@ -600,7 +605,7 @@ export class AppSideMenuComponent implements OnInit {
                 let domain = JSON.stringify(context.domain);
                 for(let object_field of Object.keys(this.object)) {
                     target_id = this.object[object_field];
-                    // handle m2o sub-ojects (assuming id is always loaded)
+                    // handle m2o sub-objects (assuming id is always loaded)
                     if(typeof target_id == 'object' && target_id !== null && target_id.hasOwnProperty('id')) {
                         target_id = target_id.id;
                     }
@@ -615,9 +620,39 @@ export class AppSideMenuComponent implements OnInit {
         }
 
         if(Object.keys(descriptor).length) {
-            this.context.change(descriptor);
-        }
+            if(event.ctrlKey || event.metaKey) {
+                const url = new URL(window.location.href);
+                const route = descriptor.route ?? '';
+                const contextQuery = descriptor.context ? new URLSearchParams({context: JSON.stringify(descriptor.context)}).toString() : '';
 
+                const usesHashRouting = /^#\//.test(url.hash);
+                if(usesHashRouting) {
+                    // examples: /app/#/booking/42/option?context=... or /app/#/?context=...
+                    const hashRoute = route || '/';
+                    url.hash = `${hashRoute}${hashRoute.includes('?') ? '&' : '?'}${contextQuery}`;
+                }
+                else {
+                    // examples: /booking/42/option?context=... or /app/current-route?context=...
+                    if(route) {
+                        const externalRoute = this.location.prepareExternalUrl(route);
+                        const routeUrl = new URL(externalRoute, url.origin);
+                        url.pathname = routeUrl.pathname;
+                        url.search = routeUrl.search;
+                    }
+                    if(descriptor.context) {
+                        url.searchParams.set('context', JSON.stringify(descriptor.context));
+                    }
+                    else {
+                        url.searchParams.delete('context');
+                    }
+                    url.hash = '';
+                }
+                window.open(url.toString(), '_blank', 'noopener');
+            }
+            else {
+                this.context.change(descriptor);
+            }
+        }
     }
 
     public async onDismissAlert(alert:any) {
